@@ -187,7 +187,7 @@ def main():
         fullinfo_chunk=[]
         for file_and_info in chunk:
             file,info=file_and_info
-            dsttype,run,seg,lfn,nevents,first,last,md5,size,time=info
+            dsttype,run,seg,lfn,nevents,first,last,md5,size,file_time=info
 
             fileparent=Path(file).parent
             full_file_path = f"{fileparent}/{lfn}"
