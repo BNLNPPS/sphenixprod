@@ -128,6 +128,11 @@ else
     elif [[ $OS =~ "AlmaLinux" ]]; then
         echo "Setting up Production software for ${OS}"
         source /opt/sphenix/core/bin/sphenix_setup.sh -n "$buildarg"
+        setup_status=$?
+        if (( setup_status != 0 )); then
+            echo "Error: sPHENIX setup for build '$buildarg' failed with status $setup_status."
+            exit 3
+        fi
         if [[ -z $buildarg || ${OFFLINE_MAIN:-} != *"$buildarg"* ]]; then
             echo "Error: sPHENIX setup for build '$buildarg' produced OFFLINE_MAIN='${OFFLINE_MAIN:-}'."
             exit 4
