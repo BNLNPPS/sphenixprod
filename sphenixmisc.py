@@ -70,10 +70,9 @@ def parse_to_kb(s):
 # ============================================================================================
 
 # ============================================================================================
-def setup_rot_handler(args):
-    if not args.sublogdir:
-        sublogdir='/tmp/sphenixprod/sphenixprod/'
-    sublogdir += f"{args.rulename}".replace('.yaml','')
+def setup_rot_handler(args, important_log=True):
+    sublogbase = Path(args.sublogdir or '/tmp/sphenixprod/sphenixprod/')
+    sublogdir = str(sublogbase / f"{args.rulename}".replace('.yaml', ''))
     Path(sublogdir).mkdir( parents=True, exist_ok=True )
     RotFileHandler = RotatingFileHandler(
         filename=f"{sublogdir}/{str(datetime.today().date())}.log",
@@ -88,7 +87,7 @@ def setup_rot_handler(args):
 
     # Keep concise high-severity messages in submitdir for routine inspection.
     # Rotate weekly and keep old files indefinitely; the main rotating log still gets full context.
-    if not getattr(args, "dryrun", False):
+    if important_log and not getattr(args, "dryrun", False):
         important_log = Path(args.submitdir).resolve() / "important.log"
         important_log.parent.mkdir(parents=True, exist_ok=True)
         ImportantFileHandler = TimedRotatingFileHandler(

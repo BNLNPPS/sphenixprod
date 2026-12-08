@@ -27,6 +27,33 @@ Use `-h` for full help. Key flags:
 - `-v` / `-vv` / `-vvv` — increasing verbosity
 - `--andgo` — submit immediately after processing
 
+## Recovering final files missing from FileCatalog
+
+A spider interrupted after renaming an output can leave a final .root file
+without a FileCatalog entry. Run the reconciliation command from this checkout
+after sourcing the toolchain so ODBCINI points to this directory's .odbc.ini:
+
+```bash
+source ./this_sphenixprod.sh
+python reconcile_filecatalog.py --config path/to/config.yaml --rulename RULE --runs 70000 70010
+python reconcile_filecatalog.py --config path/to/config.yaml --rulename RULE --runs 70000 70010 --andgo
+```
+
+The first command previews missing rows. The second hashes files only when their
+files row is absent, extracts event metadata only when their datasets row is
+absent, and commits each recovered file immediately. Catalog lookups still use
+batches; both rows for one file are checked before its transaction commits.
+Use --runlist instead of
+--runs, --qa-output for a QA triplet, --type hist (or -t hist) for histogram
+files, or --directory PATH (repeatable) to restrict scanning to known final-file
+directories. Files younger than 20 minutes are skipped during --andgo; adjust
+with --min-age-minutes. Catalog conflicts and files changed during inspection
+are reported and left untouched. Logging reports progress every 20,000 files
+or five minutes, plus a final summary. Use -vv or --loglevel DEBUG for
+individual file details; --sublogdir selects the rotating log directory. For a
+recovered files row, the time field comes from the final file's modification
+time, which may differ from the stageout source time if copied with dd.
+
 ## Aborting and Cleaning Up a Production
 
 See `Named_Productions.md` in the [prodmacros](https://github.com/sPHENIX-Collaboration/prodmacros) repository.
