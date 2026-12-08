@@ -171,24 +171,31 @@ def plot_histogram(ax, time_diffs_by_cpus, title, time_unit='hours'):
     max_val = cfg['max_val']
     bin_width = cfg['bin_w']
     tick_step = cfg['tick_step']
+    extended_hours = False
 
-    if time_unit == 'hours' and max_time_hours < 10:
-        max_val = 10
-        bin_width = 10 / 60
-        tick_step = 1
+    if time_unit == 'hours':
+        stats = time_summary_stats(all_time_diffs_seconds, 'hours')
+        upper_typical_time = stats['mean'] + stats['sigma']
+        extended_hours = upper_typical_time > max_val
+        if extended_hours:
+            max_val = np.ceil(upper_typical_time / tick_step) * tick_step
+        elif max_time_hours < 10:
+            max_val = 10
+            bin_width = 10 / 60
+            tick_step = 1
 
     bins = np.arange(0, max_val + bin_width, bin_width)
 
     for cpu_count in sorted(time_diffs_by_cpus, key=cpu_sort_key):
         time_diffs = [t / cfg['conv'] for t in time_diffs_by_cpus[cpu_count]]
         plot_data = [min(diff, max_val) for diff in time_diffs]
-        avg_time = np.mean(time_diffs)
         ax.hist(
             plot_data,
             bins=bins,
             histtype='step',
             linewidth=2,
             label=f'{cpu_label(cpu_count)} (n={len(time_diffs):,})',
+            **({'color': 'red'} if extended_hours else {}),
         )
 
     ax.set_title(title)
@@ -209,8 +216,10 @@ def plot_histogram(ax, time_diffs_by_cpus, title, time_unit='hours'):
     ax.set_xticks(xticks)
     ax.set_xticklabels(xticklabels)
 
+    return extended_hours
 
-def add_timing_summary_box(ax, time_diffs_by_cpus, status_counts, run_count=1):
+
+def add_timing_summary_box(ax, time_diffs_by_cpus, status_counts, run_count=1, highlight_mean_sigma=False):
     all_time_diffs = flatten_time_diffs(time_diffs_by_cpus)
     if not all_time_diffs:
         return
@@ -221,9 +230,9 @@ def add_timing_summary_box(ax, time_diffs_by_cpus, status_counts, run_count=1):
         ("finished:", f"{status_counts['finished']:,}" if status_counts else "-", "black"),
         ("failed:", f"{status_counts['failed']:,}" if status_counts else "-", "red"),
         ("timed jobs:", f"{stats['count']:,}", "black"),
-        ("mean:", f"{stats['mean']:.3f} {unit}", "black"),
-        ("sigma:", f"{stats['sigma']:.3f} {unit}", "black"),
-        ("min / max:", f"{stats['min']:.3f} / {stats['max']:.3f} {unit}", "black"),
+        ("mean:", f"{stats['mean']:.3f} {unit}", "red" if highlight_mean_sigma else "black"),
+        ("sigma:", f"{stats['sigma']:.3f} {unit}", "red" if highlight_mean_sigma else "black"),
+        ("min / max:", f"{stats['min']:.3f} / {stats['max']:.3f} {unit}", "red" if highlight_mean_sigma else "black"),
         ("total wall:", f"{stats['total']:,.1f} +/- {stats['total_uncertainty']:,.1f} {unit}", "black"),
         ("wall / selected run:", f"{stats['total'] / max(run_count, 1):,.1f} {unit}", "black"),
     ]
@@ -324,8 +333,11 @@ def main():
                 plt.style.use('seaborn-v0_8-deep')
 
                 title = f'Job Time Distribution for {args.rulename} (Run: {run})'
-                plot_histogram(ax, time_diffs_by_cpus, title, time_unit=pick_unit(all_time_diffs))
-                add_timing_summary_box(ax, time_diffs_by_cpus, status_counts, run_count=len(timed_runs))
+                extended_hours = plot_histogram(ax, time_diffs_by_cpus, title, time_unit=pick_unit(all_time_diffs))
+                add_timing_summary_box(
+                    ax, time_diffs_by_cpus, status_counts,
+                    run_count=len(timed_runs), highlight_mean_sigma=extended_hours,
+                )
 
                 plt.tight_layout()
                 pdf.savefig(fig)
@@ -356,9 +368,10 @@ def main():
         fig, ax = plt.subplots(figsize=(12, 7))
         plt.style.use('seaborn-v0_8-deep')
 
-        plot_histogram(ax, time_diffs_by_cpus, base_title, time_unit=unit)
+        extended_hours = plot_histogram(ax, time_diffs_by_cpus, base_title, time_unit=unit)
         add_timing_summary_box(
-            ax, time_diffs_by_cpus, status_counts, run_count=len(timed_runs)
+            ax, time_diffs_by_cpus, status_counts,
+            run_count=len(timed_runs), highlight_mean_sigma=extended_hours,
         )
 
         plt.tight_layout()
